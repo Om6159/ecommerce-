@@ -1,0 +1,11 @@
+# 4. Justification of Chosen Technologies and Tools
+
+| Layer | Chosen Technology | Key Reasons & Architectural Justification | Alternatives Considered & Trade-offs |
+| :--- | :--- | :--- | :--- |
+| **Backend Framework** | **Python 3.12 + FastAPI** | Native `async/await` (ASGI) for high concurrency, automatic OpenAPI/Swagger docs, strict request/response validation via **Pydantic v2**, and rapid developer velocity. | **Django** (heavier, synchronous-first); **Go/Gin** (faster raw CPU throughput, but slower development for complex business logic). |
+| **API Gateway** | **NGINX / Kong** | Battle-tested reverse proxy with low memory footprint, built-in rate limiting (`limit_req`), TLS termination, and horizontal scalability. | **AWS API Gateway** (serverless convenience, but higher per-million-request cost and vendor lock-in). |
+| **Relational DB** | **PostgreSQL 16** | Strict **ACID** compliance essential for user credentials, order state machines, and financial payment ledgers; mature indexing and read-replica support. | **MySQL** (comparable, though PostgreSQL offers superior JSONB support and concurrency via MVCC). |
+| **NoSQL / Catalog DB** | **MongoDB 7** | Flexible document model handles heterogeneous product attributes (e.g., laptops vs. apparel) without rigid schema migrations; easy horizontal sharding. | **PostgreSQL JSONB** (viable, but MongoDB scales horizontally more naturally for massive product catalogs). |
+| **In-Memory Store** | **Redis 7** | Sub-millisecond latency for shopping cart reads/writes, native TTL expiration for abandoned carts, and `Cache-Aside` storage for hot product pages. | **Memcached** (simpler key-value only; lacks Redis's rich Hash/Sorted Set structures and persistence). |
+| **Message Broker** | **Apache Kafka** | High-throughput, durable, partitioned event log enabling event-driven Sagas (`order.confirmed`, `payment.succeeded`) and event replayability. | **RabbitMQ** (simpler routing for small queues, but lower throughput and lacks Kafka's durable log retention). |
+| **Containerization & Orchestration** | **Docker + Kubernetes** | Consistent environments from local `docker-compose` to production EKS/GKE; enables zero-downtime rolling updates and Horizontal Pod Autoscaling (HPA). | **AWS ECS** (simpler AWS-native orchestration, less portable across clouds). |

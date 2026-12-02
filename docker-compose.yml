@@ -1,0 +1,156 @@
+services:
+  api-gateway:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./api-gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - user-service
+      - product-service
+      - cart-service
+      - order-service
+      - payment-service
+      - notification-service
+    networks:
+      - ecommerce-net
+
+  user-service:
+    build: ./services/user-service
+    environment:
+      - SERVICE_NAME=user-service
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres-users:5432/users_db
+      - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
+    depends_on:
+      - postgres-users
+    networks:
+      - ecommerce-net
+
+  product-service:
+    build: ./services/product-service
+    environment:
+      - SERVICE_NAME=product-service
+      - MONGO_URL=mongodb://mongo-products:27017/products_db
+      - REDIS_URL=redis://redis:6379/0
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+    depends_on:
+      - mongo-products
+      - redis
+      - kafka
+    networks:
+      - ecommerce-net
+
+  cart-service:
+    build: ./services/cart-service
+    environment:
+      - SERVICE_NAME=cart-service
+      - REDIS_URL=redis://redis:6379/1
+    depends_on:
+      - redis
+    networks:
+      - ecommerce-net
+
+  order-service:
+    build: ./services/order-service
+    environment:
+      - SERVICE_NAME=order-service
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres-orders:5432/orders_db
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+    depends_on:
+      - postgres-orders
+      - kafka
+    networks:
+      - ecommerce-net
+
+  payment-service:
+    build: ./services/payment-service
+    environment:
+      - SERVICE_NAME=payment-service
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres-payments:5432/payments_db
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+    depends_on:
+      - postgres-payments
+      - kafka
+    networks:
+      - ecommerce-net
+
+  notification-service:
+    build: ./services/notification-service
+    environment:
+      - SERVICE_NAME=notification-service
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+    depends_on:
+      - kafka
+    networks:
+      - ecommerce-net
+
+  postgres-users:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_DB=users_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - pg_users_data:/var/lib/postgresql/data
+    networks:
+      - ecommerce-net
+
+  postgres-orders:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_DB=orders_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - pg_orders_data:/var/lib/postgresql/data
+    networks:
+      - ecommerce-net
+
+  postgres-payments:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_DB=payments_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - pg_payments_data:/var/lib/postgresql/data
+    networks:
+      - ecommerce-net
+
+  mongo-products:
+    image: mongo:7
+    volumes:
+      - mongo_products_data:/data/db
+    networks:
+      - ecommerce-net
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+    networks:
+      - ecommerce-net
+
+  kafka:
+    image: bitnami/kafka:3.7
+    environment:
+      - KAFKA_CFG_NODE_ID=0
+      - KAFKA_CFG_PROCESS_ROLES=controller,broker
+      - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=0@kafka:9093
+      - KAFKA_CFG_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093
+      - KAFKA_CFG_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092
+      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=CONTROLLER
+    networks:
+      - ecommerce-net
+
+volumes:
+  pg_users_data:
+  pg_orders_data:
+  pg_payments_data:
+  mongo_products_data:
+  redis_data:
+
+networks:
+  ecommerce-net:
+    driver: bridge
