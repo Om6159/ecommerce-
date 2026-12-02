@@ -1,6 +1,8 @@
 # Scalable E-Commerce Platform — Microservices Architecture
 
-A comprehensive, production-oriented **microservices software architecture** for a high-traffic e-commerce platform built with **Python (FastAPI)**, **PostgreSQL**, **MongoDB**, **Redis**, **Apache Kafka**, **NGINX API Gateway**, and **Docker/Kubernetes**.
+A documented **target microservices architecture** for a high-traffic e-commerce platform, with a small local reference scaffold using **Python (FastAPI)**, **PostgreSQL**, **MongoDB**, **Redis**, **Apache Kafka**, **NGINX**, and **Docker Compose**.
+
+> **Scope:** This is an architecture-design internship deliverable, not a production-ready commerce system. The service endpoints are illustrative scaffolds: they return sample responses and do not yet persist business data, publish/consume Kafka events, authenticate requests, or charge payments. The production controls described in the design are recommendations, not implemented guarantees.
 
 > **Deliverables included in this repository:**
 > - **Architecture Documentation** ([docs/](docs/)) covering all 5 required sections
@@ -12,7 +14,7 @@ A comprehensive, production-oriented **microservices software architecture** for
 
 ## High-Level Architecture
 
-The platform separates concerns into **6 independent domain microservices** behind an **NGINX API Gateway** and CDN/Load Balancer layer:
+The proposed platform separates concerns into **6 independent domain microservices** behind an **NGINX API Gateway** and CDN/Load Balancer layer:
 
 | Service | Responsibility | Database / Store | Communication |
 | :--- | :--- | :--- | :--- |
@@ -54,15 +56,19 @@ The platform separates concerns into **6 independent domain microservices** behi
 
 ---
 
-## Quick Start (Local Development)
+## Local Reference Scaffold
+
+The Compose file starts the API containers and local backing services for demonstration. It does not configure Kubernetes, TLS, a CDN/WAF, JWT verification, or production secrets. Database access, Kafka event flows, and external payment/email integrations are not wired into the sample endpoints.
 
 ```bash
-# Start all microservices, databases, Redis, and Kafka
-docker compose up --build -d
+# Start the local reference scaffold
+docker compose up --build
 
-# Check API Gateway health
+# In a second terminal, check the API Gateway health
 curl http://localhost:8080/health
 ```
+
+Stop the containers with `Ctrl+C` (or `docker compose down`). The sample database credentials in Compose are for local learning only; replace them and use a secrets manager before any shared or deployed environment.
 
 ### API Gateway Routes
 - `POST /api/v1/users/register`, `POST /api/v1/users/login` → `user-service:8001`
@@ -71,3 +77,11 @@ curl http://localhost:8080/health
 - `POST /api/v1/orders`, `GET /api/v1/orders/{order_id}` → `order-service:8004`
 - `POST /api/v1/payments/charge` → `payment-service:8005`
 - `GET /api/v1/notifications/health` → `notification-service:8006`
+
+The NGINX configuration currently provides path routing and per-IP rate limits only; it does not verify JWTs or terminate HTTPS. Treat the route list as a scaffold contract, not evidence that the full business workflows are implemented.
+
+## Submission Checklist
+
+1. Push the completed project to your GitHub repository and submit its repository URL.
+2. Upload [the Word report](report/Scalable_Ecommerce_Architecture_Report.docx) as the requested report file.
+3. Keep the report and the Markdown source documents in `docs/` together so the design can be reviewed and maintained.

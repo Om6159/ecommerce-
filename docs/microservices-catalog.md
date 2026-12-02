@@ -1,6 +1,6 @@
 # 2. Detailed Description of Each Microservice
 
-Each microservice is implemented in **Python 3.12** using **FastAPI** (ASGI via Uvicorn), containerized with **Docker**, and exposed internally over REST/JSON and asynchronously via **Apache Kafka**.
+The target design uses **Python 3.12** and **FastAPI** (ASGI via Uvicorn), with Docker containers and REST/JSON plus asynchronous **Apache Kafka** events. The repository currently contains endpoint scaffolds, not complete implementations: database persistence, Kafka producers/consumers, JWT authorization, and payment-provider calls remain future work.
 
 ---
 
@@ -15,21 +15,21 @@ Each microservice is implemented in **Python 3.12** using **FastAPI** (ASGI via 
   - `POST /register` — Create new user account.
   - `POST /login` — Authenticate and return JWT pair.
   - `GET /profile/{user_id}` — Fetch authenticated user profile.
-- **Communication**: Synchronous REST via API Gateway; public JWKS endpoint cached by API Gateway for token validation.
+- **Communication**: Synchronous REST via API Gateway; the production design publishes `user.registered` through a reliable event publisher. A public JWKS endpoint supports token validation in a configured gateway or downstream service.
 
 ---
 
 ## 2.2 Product Catalog Service (`product-service`)
 - **Port**: `8002`
 - **Primary Responsibilities**:
-  - Managing product listings, categories, pricing, variants (size/color), and stock counts.
+  - Managing product listings, categories, pricing, variants (size/color), and inventory availability.
   - High-throughput search, pagination, and filtering.
 - **Database & Cache**: **MongoDB** (`products_db`) for schema-flexible product attributes + **Redis** (`Cache-Aside`, 5-minute TTL) for hot product pages.
 - **Key Endpoints**:
   - `GET /` — Paginated product listing with category and keyword filters.
   - `GET /{product_id}` — Detailed product view.
   - `POST /` — Admin endpoint to create/update products.
-- **Communication**: Sync REST for reads; subscribes to `order.confirmed` Kafka topic to decrement inventory asynchronously.
+- **Communication**: Sync REST for reads/writes; consumes inventory-reservation or order events to update stock. In production, reserve stock atomically and release it when checkout fails; do not rely on an uncoordinated decrement after payment.
 
 ---
 
@@ -40,10 +40,10 @@ Each microservice is implemented in **Python 3.12** using **FastAPI** (ASGI via 
   - Supporting both guest carts (via session ID) and authenticated user carts.
 - **Database**: **Redis** (in-memory hash structures `cart:{user_id}` with a 7-day sliding TTL) for sub-millisecond read/write performance under heavy concurrent traffic.
 - **Key Endpoints**:
-  - `GET /{user_id}` — Retrieve current cart items and subtotal.
-  - `POST /{user_id}/items` — Add or increment item quantity.
-  - `DELETE /{user_id}` — Clear cart after checkout.
-- **Communication**: Sync REST; also listens to `order.created` events to clear the user's cart upon successful checkout.
+  - `GET /me` — Retrieve the authenticated user's current cart and subtotal.
+  - `POST /me/items` — Add or increment an item quantity.
+  - `DELETE /me` — Clear the authenticated user's cart after checkout.
+- **Communication**: Sync REST; clears the cart after a confirmed order event. Resolve cart ownership from the verified token subject rather than trusting a client-supplied user ID.
 
 ---
 
@@ -56,7 +56,7 @@ Each microservice is implemented in **Python 3.12** using **FastAPI** (ASGI via 
 - **Key Endpoints**:
   - `POST /` — Create a new order from cart items.
   - `GET /{order_id}` — Retrieve order status and details.
-- **Communication**: Sync REST for order creation/lookup; produces `order.created` and `order.confirmed` Kafka events; consumes `payment.succeeded` and `payment.failed`.
+- **Communication**: Sync REST for order creation/lookup and payment initiation; consumes payment outcome events and publishes order lifecycle events. Use idempotent handlers and a transactional outbox so retries and broker outages do not corrupt order state.
 
 ---
 
@@ -69,7 +69,7 @@ Each microservice is implemented in **Python 3.12** using **FastAPI** (ASGI via 
 - **Database**: **PostgreSQL** (`payments_db`) — strict ACID ledger of payment attempts and statuses.
 - **Key Endpoints**:
   - `POST /charge` — Execute tokenized charge with idempotency protection.
-- **Communication**: Sync REST for checkout initiation + webhook ingestion; emits `payment.succeeded` / `payment.failed` events to Kafka.
+- **Communication**: Sync REST for checkout initiation + authenticated webhook ingestion; emits `payment.succeeded` / `payment.failed` events to Kafka. Require an idempotency key and validate amount, currency, and order ownership against trusted server-side records.
 
 ---
 
@@ -80,3 +80,10 @@ Each microservice is implemented in **Python 3.12** using **FastAPI** (ASGI via 
   - Retry handling with Dead-Letter Queues (DLQ) if an external email/SMS provider is temporarily unavailable.
 - **Database**: **PostgreSQL** (lightweight delivery audit log).
 - **Communication**: Purely **asynchronous Kafka consumer** subscribing to `user.registered`, `order.confirmed`, and `payment.failed` topics (plus `/health` REST endpoint for Kubernetes liveness probes).
+
+## Cross-Service Design Rules
+
+- Each service is the sole writer for its own data; other services use APIs or versioned events rather than reading its database directly.
+- Treat Kafka delivery as at-least-once: consumers must be idempotent, messages need stable event IDs, and poison messages need bounded retries and a dead-letter path.
+- Do not accept client-supplied prices as authoritative at checkout. The order service should retrieve/validate current product prices and inventory, then store a price snapshot.
+- Protect user-scoped endpoints by deriving the user identity from a verified access token. The current scaffold's `{user_id}` paths are demonstration routes and do not enforce ownership.
