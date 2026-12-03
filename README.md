@@ -5,10 +5,10 @@ A documented **target microservices architecture** for a high-traffic e-commerce
 > **Scope:** This is an architecture-design internship deliverable, not a production-ready commerce system. The service endpoints are illustrative scaffolds: they return sample responses and do not yet persist business data, publish/consume Kafka events, authenticate requests, or charge payments. The production controls described in the design are recommendations, not implemented guarantees.
 
 > **Deliverables included in this repository:**
-> - **Architecture Documentation** ([docs/](docs/)) covering all 5 required sections
-> - **Architecture & Data Flow Diagrams** ([docs/diagrams/](docs/diagrams/))
+> - **Week 1 Architecture Documentation** ([docs/](docs/)) & **Diagrams** ([docs/diagrams/](docs/diagrams/))
+> - **Week 1 Architecture Report (`.docx`)** ([report/Scalable_Ecommerce_Architecture_Report.docx](report/Scalable_Ecommerce_Architecture_Report.docx))
+> - **Week 2 Implementation Project Plan** ([docs/project-plan.md](docs/project-plan.md)) & **Report (`.docx`)** ([report/Week2_Ecommerce_Project_Plan.docx](report/Week2_Ecommerce_Project_Plan.docx))
 > - **FastAPI Microservices Scaffolds & Docker Compose** ([services/](services/), [docker-compose.yml](docker-compose.yml))
-> - **Formal Word Report (`.docx`)** ([report/Scalable_Ecommerce_Architecture_Report.docx](report/Scalable_Ecommerce_Architecture_Report.docx))
 
 ---
 
